@@ -16,6 +16,9 @@ import { UserCategory } from '../enums/user-category.enum';
 import { UserDivision } from '../enums/user-division.enum';
 import { UserRole } from '../enums/user-role.enum';
 
+const trimOrNull = (value: unknown) =>
+  typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') || null : value;
+
 // Solo se manda lo que cambió.
 export class UpdateFichaDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
@@ -40,6 +43,19 @@ export class UpdateFichaDto {
   @IsOptional()
   @IsEnum(UserCategory)
   category?: UserCategory | null;
+
+  // Vacío = sin equipo.
+  @Transform(({ value }) => trimOrNull(value))
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  team?: string | null;
+
+  @Transform(({ value }) => trimOrNull(value))
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  teamRole?: string | null;
 
   @ValidateIf((o: UpdateFichaDto) => o.missionAttendanceCount !== undefined)
   @IsInt()

@@ -7,6 +7,7 @@ import {
   IsEmail,
   IsEnum,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -127,6 +128,17 @@ export class RosterMemberDto {
   @IsOptional()
   @IsBoolean()
   nuevoCodigo?: boolean;
+
+  // Equipo de fuego según el Organigrama; null = sin equipo.
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  equipo?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  puestoEquipo?: string | null;
 }
 
 export class RosterDto {
@@ -148,4 +160,9 @@ export class RosterDto {
   @ValidateNested({ each: true })
   @Type(() => RosterMemberDto)
   integrantes: RosterMemberDto[];
+
+  // Las hojas de consulta, para mostrar en la página (ver CompanyInfo).
+  @IsOptional()
+  @IsObject()
+  compania?: Record<string, unknown>;
 }

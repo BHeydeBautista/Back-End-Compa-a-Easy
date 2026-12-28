@@ -90,6 +90,13 @@ export class User {
   })
   division?: UserDivision | null;
 
+  // Equipo de fuego ("Equipo Alfa") y qué hace ahí ("Líder de equipo").
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  team?: string | null;
+
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  teamRole?: string | null;
+
   @Column({ type: 'varchar', length: 80, nullable: true })
   steamName?: string | null;
 

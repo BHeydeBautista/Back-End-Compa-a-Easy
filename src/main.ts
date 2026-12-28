@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 
 function normalizeOrigin(origin: string): string {
@@ -17,7 +18,9 @@ function parseOrigins(value?: string): string[] {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // La planilla completa pasa los 100 kB que se aceptan por defecto.
+  app.useBodyParser('json', { limit: '1mb' });
 
   app.use(helmet());
   app.useGlobalPipes(

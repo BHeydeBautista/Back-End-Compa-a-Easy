@@ -8,6 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CompanyInfo } from './company-info.entity';
 import { RosterDto } from './roster.dto';
 import { RosterService } from './roster.service';
 import { ServerSessionDto } from './server-session.dto';
@@ -42,6 +43,11 @@ export class ServerSessionsController {
     return this.roster.read();
   }
 
+  @Get('public/company')
+  company() {
+    return this.roster.company();
+  }
+
   @Get('public/sessions')
   list() {
     return this.sessions.listPublic();
@@ -49,7 +55,7 @@ export class ServerSessionsController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ServerSession])],
+  imports: [TypeOrmModule.forFeature([ServerSession, CompanyInfo])],
   controllers: [ServerSessionsController],
   providers: [ServerSessionsService, RosterService, ServerTokenGuard],
 })

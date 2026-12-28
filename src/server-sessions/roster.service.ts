@@ -14,6 +14,7 @@ import {
   compactManual,
 } from '../users/manual';
 import { lockRoster } from '../users/roster-lock';
+import { CompanyInfo } from './company-info.entity';
 import { RosterDto } from './roster.dto';
 
 export const plain = (value: string | null | undefined) =>
@@ -59,6 +60,39 @@ export class RosterService {
           .flatMap((a) => (a.course ? [a.course.code] : []))
           .sort(),
       })),
+    };
+  }
+
+  /** Las hojas de consulta más quién es quién hoy, para la página. */
+  async company() {
+    const [info, users] = await Promise.all([
+      this.dataSource.manager.findOne(CompanyInfo, { where: { id: 1 } }),
+      this.dataSource.manager.find(User, {
+        where: { rankId: Not(IsNull()) },
+        relations: { rank: true, approvedCourses: { course: true } },
+        order: { id: 'ASC' },
+      }),
+    ]);
+    return {
+      actualizado: info?.updatedAt ?? null,
+      compania: info?.data ?? null,
+      // Solo lo que ya es público o hace falta para armar los equipos.
+      integrantes: users
+        .filter((u) => u.rosterKey || u.team)
+        .map((u) => ({
+          id: u.id,
+          clave: u.rosterKey ?? null,
+          nombre: u.publicName ?? u.name,
+          rango: u.rank?.name ?? null,
+          orden: u.rank?.sortOrder ?? 0,
+          division: u.division ?? null,
+          reserva: /reserva/i.test(u.progress?.situacion ?? ''),
+          equipo: u.team ?? null,
+          puesto: u.teamRole ?? null,
+          cursos: (u.approvedCourses ?? []).flatMap((a) =>
+            a.course ? [a.course.code] : [],
+          ),
+        })),
     };
   }
 
@@ -164,17 +198,20 @@ export class RosterService {
         const rank = m.rango ? ranks.get(rankKey(m.rango, m.division)) : null;
         if (m.rango && !rank) unknownRanks.push(`${m.nombre}: ${m.rango}`);
 
-        const fromSheet: Partial<Record<ManualField, string | number>> = {
-          name: m.nombre,
-          division: m.division,
-          category: m.categoria ?? undefined,
-          rankId: rank?.id,
-          missionAttendanceCount: m.misiones ?? undefined,
-          trainingAttendanceCount: m.entrenamientos ?? undefined,
-        };
+        const fromSheet: Partial<Record<ManualField, string | number | null>> =
+          {
+            name: m.nombre,
+            division: m.division,
+            category: m.categoria ?? undefined,
+            rankId: rank?.id,
+            team: m.equipo,
+            teamRole: m.puestoEquipo,
+            missionAttendanceCount: m.misiones ?? undefined,
+            trainingAttendanceCount: m.entrenamientos ?? undefined,
+          };
         // Lo fijado a mano se respeta hasta que la planilla diga lo mismo.
         const fixed = (user.manual?.fields ?? []).filter(
-          (f) => fromSheet[f] !== user[f],
+          (f) => fromSheet[f] !== (user[f] ?? null),
         );
         for (const f of MANUAL_FIELDS) {
           if (fromSheet[f] === undefined || fixed.includes(f)) continue;
@@ -226,6 +263,10 @@ export class RosterService {
             ...(date ? { approvedAt: new Date(`${date}T12:00:00Z`) } : {}),
           });
         }
+      }
+
+      if (dto.compania) {
+        await tx.save(CompanyInfo, { id: 1, data: dto.compania });
       }
 
       return {

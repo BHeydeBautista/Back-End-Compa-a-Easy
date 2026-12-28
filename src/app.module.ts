@@ -8,6 +8,7 @@ import { AttendanceModule } from './attendance/attendance.module';
 import { CoursesModule } from './courses/courses.module';
 import { GalleryModule } from './gallery/gallery.module';
 import { MediaModule } from './media/media.module';
+import { PhotosModule } from './photos/photos.module';
 import { RanksModule } from './ranks/ranks.module';
 import { UserCoursesModule } from './user-courses/user-courses.module';
 import { ServerSessionsModule } from './server-sessions/server-sessions.module';
@@ -89,6 +90,7 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     AttendanceModule,
     ServerSessionsModule,
+    PhotosModule,
     RanksModule,
     CoursesModule,
     UserCoursesModule,

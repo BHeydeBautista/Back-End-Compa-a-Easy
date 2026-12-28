@@ -6,6 +6,8 @@ export type ManualField =
   | 'rankId'
   | 'division'
   | 'category'
+  | 'team'
+  | 'teamRole'
   | 'missionAttendanceCount'
   | 'trainingAttendanceCount';
 
@@ -20,6 +22,8 @@ export const MANUAL_FIELDS: ManualField[] = [
   'rankId',
   'division',
   'category',
+  'team',
+  'teamRole',
   'missionAttendanceCount',
   'trainingAttendanceCount',
 ];

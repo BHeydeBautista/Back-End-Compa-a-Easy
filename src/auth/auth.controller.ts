@@ -15,7 +15,6 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
-import { SetProfileImageDto } from './dto/set-profile-image.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UsersService } from '../users/users.service';
 import { AuthGuard } from './guard/auth.guard';
@@ -82,23 +81,5 @@ export class AuthController {
   @UseGuards(AuthGuard)
   claim(@Body() dto: ClaimAccountDto, @Request() req: AuthenticatedRequest) {
     return this.usersService.claimRosterAccount(req.user.sub, dto.codigo);
-  }
-
-  @Post('profile/avatar')
-  @UseGuards(AuthGuard)
-  setAvatar(
-    @Body() dto: SetProfileImageDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
-    return this.authService.setAvatar(req.user.sub, dto.publicId);
-  }
-
-  @Post('profile/background')
-  @UseGuards(AuthGuard)
-  setBackground(
-    @Body() dto: SetProfileImageDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
-    return this.authService.setBackground(req.user.sub, dto.publicId);
   }
 }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { PhotosModule } from '../photos/photos.module';
 import { Course } from '../users/entities/course.entity';
 import { CourseInstructor } from '../users/entities/course-instructor.entity';
 import { CoursePrerequisite } from '../users/entities/course-prerequisite.entity';
@@ -12,6 +13,7 @@ import { UserCoursesService } from './user-courses.service';
 
 @Module({
   imports: [
+    PhotosModule,
     TypeOrmModule.forFeature([
       User,
       Course,

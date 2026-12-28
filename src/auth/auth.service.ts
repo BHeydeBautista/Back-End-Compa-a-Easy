@@ -559,24 +559,4 @@ export class AuthService {
       },
     };
   }
-
-  async setAvatar(userId: number, publicId: string) {
-    const updated = await this.usersService.setAvatar(userId, publicId);
-    return {
-      user: {
-        id: userId,
-        avatarPublicId: updated?.avatarPublicId ?? null,
-      },
-    };
-  }
-
-  async setBackground(userId: number, publicId: string) {
-    const updated = await this.usersService.setBackground(userId, publicId);
-    return {
-      user: {
-        id: userId,
-        backgroundPublicId: updated?.backgroundPublicId ?? null,
-      },
-    };
-  }
 }

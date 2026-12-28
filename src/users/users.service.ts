@@ -13,12 +13,12 @@ import { UserDivision } from './enums/user-division.enum';
 import { UserRole } from './enums/user-role.enum';
 import { User } from './entities/user.entity';
 import { UpdateProfileDto } from '../auth/dto/update-profile.dto';
-import { CloudinaryService } from '../media/cloudinary.service';
 import { UpdateFichaDto } from './dto/update-ficha.dto';
 import { Course } from './entities/course.entity';
 import { Rank } from './entities/rank.entity';
 import { UserApprovedCourse } from './entities/user-approved-course.entity';
 import { hashClaimCode } from './claim-code';
+import { ProfilePhoto } from '../photos/profile-photo.entity';
 import { MANUAL_FIELDS, withManual } from './manual';
 import { lockRoster } from './roster-lock';
 
@@ -52,7 +52,6 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
-    private readonly cloudinary: CloudinaryService,
   ) {}
 
   async create(createUserDto: CreateUserDto & InternalCreateUserPatch) {
@@ -441,10 +440,21 @@ export class UsersService {
       rank: user.rank ? { id: user.rank.id, name: user.rank.name } : null,
       avatarPublicId: user.avatarPublicId ?? null,
       backgroundPublicId: user.backgroundPublicId ?? null,
+      team: user.team ?? null,
+      teamRole: user.teamRole ?? null,
+      photoId: (await this.approvedPhotos([user.id])).get(user.id) ?? null,
       courses: {
         approved: approvedCourses,
       },
     };
+  }
+
+  /** Foto aprobada de cada uno (id de usuario -> id de foto). */
+  private async approvedPhotos(userIds: number[]) {
+    const rows = await this.userRepository.manager.find(ProfilePhoto, {
+      where: { userId: In(userIds), status: 'approved' },
+    });
+    return new Map(rows.map((p) => [p.userId, p.id]));
   }
 
   async publicStats() {
@@ -477,6 +487,7 @@ export class UsersService {
       .orderBy('user.id', 'ASC')
       .getMany();
 
+    const photos = await this.approvedPhotos(users.map((u) => u.id));
     return (users ?? [])
       .map((u) => ({
         id: u.id,
@@ -486,53 +497,7 @@ export class UsersService {
         division: u.division ?? UserDivision.FENIX,
         rank: u.rank ? { id: u.rank.id, name: u.rank.name } : null,
         avatarPublicId: u.avatarPublicId ?? null,
+        photoId: photos.get(u.id) ?? null,
       }));
-  }
-
-  async setAvatar(userId: number, publicId: string) {
-    const next = String(publicId ?? '').trim();
-    if (!next) {
-      throw new BadRequestException('publicId requerido');
-    }
-    if (!this.cloudinary.assertPublicIdAllowed(next)) {
-      throw new BadRequestException('publicId inválido para Cloudinary');
-    }
-
-    const user = await this.userRepository.findOne({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
-
-    const prev = user.avatarPublicId ?? null;
-    await this.userRepository.update({ id: userId }, { avatarPublicId: next });
-
-    if (prev && prev !== next) {
-      await this.cloudinary.deleteImage(prev);
-    }
-
-    return this.userRepository.findOne({ where: { id: userId } });
-  }
-
-  async setBackground(userId: number, publicId: string) {
-    const next = String(publicId ?? '').trim();
-    if (!next) {
-      throw new BadRequestException('publicId requerido');
-    }
-    if (!this.cloudinary.assertPublicIdAllowed(next)) {
-      throw new BadRequestException('publicId inválido para Cloudinary');
-    }
-
-    const user = await this.userRepository.findOne({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
-
-    const prev = user.backgroundPublicId ?? null;
-    await this.userRepository.update(
-      { id: userId },
-      { backgroundPublicId: next },
-    );
-
-    if (prev && prev !== next) {
-      await this.cloudinary.deleteImage(prev);
-    }
-
-    return this.userRepository.findOne({ where: { id: userId } });
   }
 }

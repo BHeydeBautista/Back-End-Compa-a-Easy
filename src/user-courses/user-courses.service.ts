@@ -11,6 +11,7 @@ import { CourseInstructor } from '../users/entities/course-instructor.entity';
 import { CoursePrerequisite } from '../users/entities/course-prerequisite.entity';
 import { RankCourseUnlock } from '../users/entities/rank-course-unlock.entity';
 import { UserApprovedCourse } from '../users/entities/user-approved-course.entity';
+import { PhotosService } from '../photos/photos.service';
 import { User } from '../users/entities/user.entity';
 import { withManual } from '../users/manual';
 import { UserRole } from '../users/enums/user-role.enum';
@@ -51,6 +52,7 @@ export class UserCoursesService {
     private readonly approvedRepository: Repository<UserApprovedCourse>,
     @InjectRepository(RankCourseUnlock)
     private readonly unlockRepository: Repository<RankCourseUnlock>,
+    private readonly photos: PhotosService,
   ) {}
 
   private async getUserOrThrow(userId: number) {
@@ -408,9 +410,10 @@ export class UserCoursesService {
 
   async dashboard(userId: number) {
     const user = await this.getUserOrThrow(userId);
-    const [approved, available] = await Promise.all([
+    const [approved, available, photo] = await Promise.all([
       this.listApproved(userId),
       this.listAvailable(userId),
+      this.photos.statusOf(userId),
     ]);
 
     return {
@@ -433,6 +436,9 @@ export class UserCoursesService {
         missionAttendanceCount: user.missionAttendanceCount,
         trainingAttendanceCount: user.trainingAttendanceCount,
         progress: user.progress ?? null,
+        team: user.team ?? null,
+        teamRole: user.teamRole ?? null,
+        photo,
         inRoster: Boolean(user.rosterKey),
       },
       courses: {
