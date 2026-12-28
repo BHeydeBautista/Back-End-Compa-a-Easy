@@ -41,6 +41,10 @@ export class Campaign {
   @Column({ type: 'date', nullable: true })
   endsOn: string | null;
 
+  /** En pausa: ni se juega ni está terminada, así que no da medallas. */
+  @Column({ type: 'boolean', default: false })
+  suspended: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 }

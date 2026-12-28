@@ -11,6 +11,7 @@ import { MediaModule } from './media/media.module';
 import { PhotosModule } from './photos/photos.module';
 import { RanksModule } from './ranks/ranks.module';
 import { UserCoursesModule } from './user-courses/user-courses.module';
+import { ArmaUnitModule } from './arma-unit/arma-unit.module';
 import { CampaignsModule } from './campaigns/campaigns.module';
 import { ServerSessionsModule } from './server-sessions/server-sessions.module';
 import { UsersModule } from './users/users.module';
@@ -103,6 +104,7 @@ import { UsersModule } from './users/users.module';
     AttendanceModule,
     ServerSessionsModule,
     CampaignsModule,
+    ArmaUnitModule,
     PhotosModule,
     RanksModule,
     CoursesModule,

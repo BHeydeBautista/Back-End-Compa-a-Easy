@@ -100,6 +100,10 @@ export class User {
   @Column({ type: 'varchar', length: 80, nullable: true })
   steamName?: string | null;
 
+  // Su usuario en la unidad de Arma, si no se reconoce solo por el nombre.
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  armaUnitId?: string | null;
+
   @Column({ type: 'varchar', length: 80, nullable: true })
   whatsappName?: string | null;
 

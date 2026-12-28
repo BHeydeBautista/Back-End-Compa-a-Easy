@@ -14,6 +14,8 @@ import type { CampaignDto, ServerStatusDto } from './campaigns.dto';
 const FRESH_MS = 15 * 60_000;
 
 const clean = (value?: string | null) => value?.trim() || null;
+const order = (c: Pick<Campaign, 'endsOn' | 'suspended'>) =>
+  c.endsOn ? 2 : c.suspended ? 1 : 0;
 const same = (a: string | null, b: string | null) =>
   a !== null && b !== null && a.toLowerCase() === b.toLowerCase();
 
@@ -63,6 +65,7 @@ export class CampaignsService {
             emblem: c.emblem,
             startsOn: c.startsOn,
             endsOn: c.endsOn,
+            suspended: c.suspended,
             misiones: new Set(played.map((s) => s.fecha)).size,
             minutos: played.reduce((sum, s) => sum + s.minutos, 0),
             medallas: medals
@@ -70,10 +73,10 @@ export class CampaignsService {
               .map((m) => m.userId),
           };
         })
-        // Primero las que se juegan; después, de la más nueva a la más vieja.
+        // Las que se juegan, las suspendidas y las terminadas; de la más nueva a la más vieja.
         .sort(
           (a, b) =>
-            Number(Boolean(a.endsOn)) - Number(Boolean(b.endsOn)) ||
+            order(a) - order(b) ||
             (b.startsOn ?? '9').localeCompare(a.startsOn ?? '9') ||
             b.id - a.id,
         ),
@@ -87,9 +90,25 @@ export class CampaignsService {
     if (startsOn && endsOn && endsOn < startsOn) {
       throw new BadRequestException('El cierre es anterior al inicio');
     }
+    const suspended = dto.suspended ?? false;
+    if (suspended && endsOn) {
+      throw new BadRequestException(
+        'Una campaña suspendida no lleva fecha de cierre',
+      );
+    }
     const name = dto.name.trim();
     if (!name) throw new BadRequestException('Escribí el nombre de la campaña');
-    if (id !== undefined) await this.getOrThrow(id);
+    if (id !== undefined) {
+      await this.getOrThrow(id);
+      const given = await this.dataSource
+        .getRepository(CampaignMedal)
+        .countBy({ campaignId: id });
+      if (given && !endsOn) {
+        throw new BadRequestException(
+          'Ya tiene medallas dadas: sacalas antes de reabrirla o suspenderla',
+        );
+      }
+    }
 
     const taken = (await repo.find({ select: { id: true, name: true } })).some(
       (c) => c.id !== id && same(c.name, name),
@@ -105,6 +124,7 @@ export class CampaignsService {
       emblem: dto.emblem,
       startsOn,
       endsOn,
+      suspended,
     });
   }
 

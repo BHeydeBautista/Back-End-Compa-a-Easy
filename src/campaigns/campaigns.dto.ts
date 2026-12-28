@@ -49,6 +49,10 @@ export class CampaignDto {
   @IsISO8601({ strict: true })
   @MaxLength(10)
   endsOn?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  suspended?: boolean | null;
 }
 
 export class MedalsDto {
