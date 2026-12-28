@@ -9,6 +9,9 @@ import {
 } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthGuard } from '../auth/guard/auth.guard';
+import { Roles } from '../auth/roles/roles.decorator';
+import { RolesGuard } from '../auth/roles/roles.guard';
+import { UserRole } from '../users/enums/user-role.enum';
 import { MemberGuard } from '../auth/guard/member.guard';
 import { UsersModule } from '../users/users.module';
 import { CompanyInfo } from './company-info.entity';
@@ -49,6 +52,13 @@ export class ServerSessionsController {
   @Get('public/company')
   company() {
     return this.roster.company();
+  }
+
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.FORMACION, UserRole.SUPER_ADMIN)
+  @Get('instructor/plan')
+  plan() {
+    return this.roster.monthPlan();
   }
 
   // Solo integrantes: dice qué días se juega y quiénes estuvieron.

@@ -28,6 +28,20 @@ export const plain = (value: string | null | undefined) =>
 const rankKey = (name: string, division: string) =>
   `${plain(name)}|${division}`;
 
+type SheetCourse = Record<string, unknown>;
+
+const coursesOf = (data?: Record<string, unknown> | null) =>
+  (Array.isArray(data?.cursos) ? data.cursos : []) as SheetCourse[];
+
+/** Qué cursos tocan este mes no es público: se saca antes de responder. */
+const withoutPlan = (data: Record<string, unknown>) =>
+  Array.isArray(data.cursos)
+    ? {
+        ...data,
+        cursos: coursesOf(data).map((c) => ({ ...c, esteMes: undefined })),
+      }
+    : data;
+
 // La planilla de la Compañía manda: rango, cursos, asistencias y progreso se
 // pisan en cada envío, salvo lo que un administrador fijó en el panel (ver
 // users/manual.ts). Nunca toca el rol, la foto ni los datos de contacto.
@@ -75,7 +89,7 @@ export class RosterService {
     ]);
     return {
       actualizado: info?.updatedAt ?? null,
-      compania: info?.data ?? null,
+      compania: info?.data ? withoutPlan(info.data) : null,
       // Solo lo que ya es público o hace falta para armar los equipos.
       integrantes: users
         .filter((u) => u.rosterKey || u.team)
@@ -94,6 +108,21 @@ export class RosterService {
           ),
         })),
     };
+  }
+
+  /** Los cursos que la planilla marca para este mes. Es para los instructores. */
+  async monthPlan() {
+    const info = await this.dataSource.manager.findOne(CompanyInfo, {
+      where: { id: 1 },
+    });
+    return coursesOf(info?.data)
+      .filter((c) => c.esteMes === true)
+      .map(({ codigo, nombre, instructor, frecuencia }) => ({
+        codigo,
+        nombre,
+        instructor: instructor ?? null,
+        frecuencia: frecuencia ?? null,
+      }));
   }
 
   async sync(dto: RosterDto) {
