@@ -11,6 +11,7 @@ import {
 import { UserCategory } from '../enums/user-category.enum';
 import { UserDivision } from '../enums/user-division.enum';
 import { UserRole } from '../enums/user-role.enum';
+import type { UserManual } from '../manual';
 import { Rank } from './rank.entity';
 import { UserApprovedCourse } from './user-approved-course.entity';
 
@@ -127,6 +128,10 @@ export class User {
 
   @Column({ type: 'jsonb', nullable: true })
   progress?: UserProgress | null;
+
+  // Datos fijados desde el panel, que la planilla no pisa (ver manual.ts).
+  @Column({ type: 'jsonb', nullable: true })
+  manual?: UserManual | null;
 
   @OneToMany(() => UserApprovedCourse, (approved) => approved.user)
   approvedCourses: UserApprovedCourse[];

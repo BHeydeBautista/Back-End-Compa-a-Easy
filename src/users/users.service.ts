@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcryptjs from 'bcryptjs';
-import { Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserCategory } from './enums/user-category.enum';
@@ -14,7 +14,13 @@ import { UserRole } from './enums/user-role.enum';
 import { User } from './entities/user.entity';
 import { UpdateProfileDto } from '../auth/dto/update-profile.dto';
 import { CloudinaryService } from '../media/cloudinary.service';
+import { UpdateFichaDto } from './dto/update-ficha.dto';
+import { Course } from './entities/course.entity';
+import { Rank } from './entities/rank.entity';
+import { UserApprovedCourse } from './entities/user-approved-course.entity';
 import { hashClaimCode } from './claim-code';
+import { MANUAL_FIELDS, withManual } from './manual';
+import { lockRoster } from './roster-lock';
 
 type InternalCreateUserPatch = {
   isEmailVerified?: boolean;
@@ -34,9 +40,9 @@ const inferCategoryFromRankName = (
 ): UserCategory => {
   const normalized = normalizeAscii(String(rankName ?? '').trim());
   if (!normalized) return UserCategory.ENLISTADO;
-  if (normalized.includes('capitan')) return UserCategory.OFICIAL;
-  if (normalized.includes('sargento') || normalized.includes('cabo')) {
-    return UserCategory.SUBOFICIAL;
+  if (/sargento|cabo/.test(normalized)) return UserCategory.SUBOFICIAL;
+  if (/coronel|mayor|capitan|teniente|oficial|comandante/.test(normalized)) {
+    return UserCategory.OFICIAL;
   }
   return UserCategory.ENLISTADO;
 };
@@ -218,6 +224,7 @@ export class UsersService {
       withDeleted: Boolean(opts?.includeDeleted),
       relations: {
         rank: true,
+        approvedCourses: { course: true },
       },
       order: {
         id: 'ASC',
@@ -262,8 +269,83 @@ export class UsersService {
       patch.password = await bcryptjs.hash(patch.password, 10);
     }
 
-    await this.userRepository.update({ id }, patch);
+    const fixed = MANUAL_FIELDS.filter((f) => f in patch);
+    if (fixed.length) patch.manual = withManual(user, fixed);
+
+    await this.userRepository.update({ id }, patch as any);
     return this.findOne(id, { includeDeleted: true });
+  }
+
+  // Guarda de una vez todo lo que se cambió en la ficha de un integrante.
+  async updateFicha(id: number, dto: UpdateFichaDto, requesterId: number) {
+    await this.userRepository.manager.transaction(async (tx) => {
+      await lockRoster(tx);
+      const user = await tx.findOne(User, { where: { id }, withDeleted: true });
+      if (!user) throw new NotFoundException('No existe ese integrante');
+
+      if (dto.role && dto.role !== user.role && id === requesterId) {
+        throw new BadRequestException('No podés cambiar tu propio permiso');
+      }
+      if (dto.rankId) {
+        const rank = await tx.findOne(Rank, { where: { id: dto.rankId } });
+        if (!rank) throw new BadRequestException('Ese rango ya no existe');
+      }
+
+      const patch: Partial<User> = {};
+      const fixed = MANUAL_FIELDS.filter(
+        (f) => dto[f] !== undefined && dto[f] !== (user[f] ?? null),
+      );
+      for (const f of fixed) (patch as any)[f] = dto[f];
+      if (dto.role) patch.role = dto.role;
+
+      const approve = [...new Set(dto.approve ?? [])];
+      const unapprove = [...new Set(dto.unapprove ?? [])];
+      if (approve.some((c) => unapprove.includes(c))) {
+        throw new BadRequestException('Hay cursos marcados dos veces');
+      }
+      const found = approve.length
+        ? await tx.count(Course, { where: { id: In(approve) } })
+        : 0;
+      if (found !== approve.length) {
+        throw new BadRequestException('Uno de los cursos ya no existe');
+      }
+      if (approve.length) {
+        await tx
+          .createQueryBuilder()
+          .insert()
+          .into(UserApprovedCourse)
+          .values(approve.map((c) => ({ user: { id }, course: { id: c } })))
+          .orIgnore()
+          .execute();
+      }
+      if (unapprove.length) {
+        await tx.delete(UserApprovedCourse, {
+          user: { id },
+          course: { id: In(unapprove) },
+        });
+      }
+
+      patch.manual = withManual(user, fixed, {
+        ...Object.fromEntries(approve.map((c) => [c, true])),
+        ...Object.fromEntries(unapprove.map((c) => [c, false])),
+      });
+      await tx.update(User, { id }, patch as any);
+    });
+    return this.findWithCourses(id);
+  }
+
+  async clearManual(id: number) {
+    await this.findOne(id, { includeDeleted: true });
+    await this.userRepository.update({ id }, { manual: null });
+    return this.findWithCourses(id);
+  }
+
+  private findWithCourses(id: number) {
+    return this.userRepository.findOne({
+      where: { id },
+      withDeleted: true,
+      relations: { rank: true, approvedCourses: { course: true } },
+    });
   }
 
   async remove(id: number) {
@@ -363,6 +445,17 @@ export class UsersService {
         approved: approvedCourses,
       },
     };
+  }
+
+  async publicStats() {
+    const { manager } = this.userRepository;
+    const [integrantes, cursos, misiones] = await Promise.all([
+      this.userRepository.count({ where: { rankId: Not(IsNull()) } }),
+      manager.count(Course),
+      // Quien más fue marca cuántas hubo, como mínimo.
+      this.userRepository.maximum('missionAttendanceCount'),
+    ]);
+    return { integrantes, cursos, misiones: misiones ?? 0 };
   }
 
   async listPublicMembers() {

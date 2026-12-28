@@ -12,6 +12,7 @@ import { CoursePrerequisite } from '../users/entities/course-prerequisite.entity
 import { RankCourseUnlock } from '../users/entities/rank-course-unlock.entity';
 import { UserApprovedCourse } from '../users/entities/user-approved-course.entity';
 import { User } from '../users/entities/user.entity';
+import { withManual } from '../users/manual';
 import { UserRole } from '../users/enums/user-role.enum';
 
 type EligibilityReason =
@@ -93,10 +94,9 @@ export class UserCoursesService {
     }
 
     try {
-      return await this.approvedRepository.save({
-        user,
-        course,
-      });
+      const row = await this.approvedRepository.save({ user, course });
+      await this.fixCourse(user, courseId, true);
+      return row;
     } catch (err) {
       if (isUniqueViolation(err)) {
         throw new BadRequestException('Course already approved for this user');
@@ -105,8 +105,16 @@ export class UserCoursesService {
     }
   }
 
+  // La planilla no pisa lo que se aprobó o quitó desde la página.
+  private async fixCourse(user: User, courseId: number, approved: boolean) {
+    await this.userRepository.update(
+      { id: user.id },
+      { manual: withManual(user, [], { [courseId]: approved }) as any },
+    );
+  }
+
   async unapprove(userId: number, courseId: number) {
-    await this.getUserOrThrow(userId);
+    const user = await this.getUserOrThrow(userId);
 
     const result = await this.approvedRepository
       .createQueryBuilder()
@@ -121,6 +129,7 @@ export class UserCoursesService {
     if (!result.affected) {
       throw new NotFoundException('Approved course not found');
     }
+    await this.fixCourse(user, courseId, false);
 
     return { ok: true };
   }

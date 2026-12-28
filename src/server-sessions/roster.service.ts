@@ -8,6 +8,12 @@ import { Rank } from '../users/entities/rank.entity';
 import { UserApprovedCourse } from '../users/entities/user-approved-course.entity';
 import { User } from '../users/entities/user.entity';
 import { hashClaimCode, newClaimCode } from '../users/claim-code';
+import {
+  MANUAL_FIELDS,
+  type ManualField,
+  compactManual,
+} from '../users/manual';
+import { lockRoster } from '../users/roster-lock';
 import { RosterDto } from './roster.dto';
 
 export const plain = (value: string | null | undefined) =>
@@ -22,7 +28,8 @@ const rankKey = (name: string, division: string) =>
   `${plain(name)}|${division}`;
 
 // La planilla de la Compañía manda: rango, cursos, asistencias y progreso se
-// pisan en cada envío. Nunca toca el rol, la foto ni los datos de contacto.
+// pisan en cada envío, salvo lo que un administrador fijó en el panel (ver
+// users/manual.ts). Nunca toca el rol, la foto ni los datos de contacto.
 @Injectable()
 export class RosterService {
   constructor(private readonly dataSource: DataSource) {}
@@ -34,7 +41,7 @@ export class RosterService {
     }
 
     return this.dataSource.transaction(async (tx) => {
-      await tx.query(`SELECT pg_advisory_xact_lock(748201)`);
+      await lockRoster(tx);
 
       const ranks = new Map(
         (await tx.find(Rank)).map((r) => [rankKey(r.name, r.division), r]),
@@ -84,6 +91,7 @@ export class RosterService {
           .execute();
       }
 
+      const courseIds = new Set([...courses.values()].map((c) => c.id));
       const users = await tx.find(User, { withDeleted: true });
       const codes: Array<{ nombre: string; codigo: string }> = [];
       const unknownRanks: string[] = [];
@@ -127,16 +135,35 @@ export class RosterService {
 
         const rank = m.rango ? ranks.get(rankKey(m.rango, m.division)) : null;
         if (m.rango && !rank) unknownRanks.push(`${m.nombre}: ${m.rango}`);
-        user.name = m.nombre;
-        user.division = m.division;
-        if (m.categoria) user.category = m.categoria;
-        if (rank) user.rankId = rank.id;
-        if (m.misiones != null) user.missionAttendanceCount = m.misiones;
-        if (m.entrenamientos != null) {
-          user.trainingAttendanceCount = m.entrenamientos;
+
+        const fromSheet: Partial<Record<ManualField, string | number>> = {
+          name: m.nombre,
+          division: m.division,
+          category: m.categoria ?? undefined,
+          rankId: rank?.id,
+          missionAttendanceCount: m.misiones ?? undefined,
+          trainingAttendanceCount: m.entrenamientos ?? undefined,
+        };
+        // Lo fijado a mano se respeta hasta que la planilla diga lo mismo.
+        const fixed = (user.manual?.fields ?? []).filter(
+          (f) => fromSheet[f] !== user[f],
+        );
+        for (const f of MANUAL_FIELDS) {
+          if (fromSheet[f] === undefined || fixed.includes(f)) continue;
+          Object.assign(user, { [f]: fromSheet[f] });
         }
         user.progress = { ...m.progreso };
-        await tx.save(User, user);
+        if (fixed.includes('rankId')) {
+          // El avance de la planilla es el del rango anterior.
+          Object.assign(user.progress, {
+            asistenciasGrado: null,
+            asistenciasNecesarias: null,
+            cumpleTiempo: null,
+            estadoAscenso: null,
+            proximoGrado: null,
+            requisito: null,
+          });
+        }
 
         const wanted = new Map<number, string | null>();
         for (const c of m.cursos) {
@@ -144,6 +171,19 @@ export class RosterService {
           if (course) wanted.set(course.id, c.fecha ?? null);
           else unknownCourses.add(c.codigo);
         }
+        const fixedCourses: Record<string, boolean> = {};
+        for (const [id, approved] of Object.entries(
+          user.manual?.courses ?? {},
+        )) {
+          if (!courseIds.has(Number(id))) continue; // el curso se borró
+          if (wanted.has(Number(id)) === approved) continue;
+          fixedCourses[id] = approved;
+          if (approved) wanted.set(Number(id), null);
+          else wanted.delete(Number(id));
+        }
+        user.manual = compactManual({ fields: fixed, courses: fixedCourses });
+        await tx.save(User, user);
+
         const current = await tx.find(UserApprovedCourse, {
           where: { user: { id: user.id } },
           relations: { course: true },
