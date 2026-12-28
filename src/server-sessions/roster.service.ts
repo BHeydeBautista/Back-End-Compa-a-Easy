@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as bcryptjs from 'bcryptjs';
 import { randomBytes } from 'crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull, Not } from 'typeorm';
 import { Course } from '../users/entities/course.entity';
 import { RankCourseUnlock } from '../users/entities/rank-course-unlock.entity';
 import { Rank } from '../users/entities/rank.entity';
@@ -33,6 +33,34 @@ const rankKey = (name: string, division: string) =>
 @Injectable()
 export class RosterService {
   constructor(private readonly dataSource: DataSource) {}
+
+  /** Rango y cursos vigentes (planilla + cambios a mano), para el TeamSpeak. */
+  async read() {
+    const [ranks, users] = await Promise.all([
+      this.dataSource.manager.find(Rank, { order: { sortOrder: 'ASC' } }),
+      this.dataSource.manager.find(User, {
+        where: { rosterKey: Not(IsNull()) },
+        relations: { rank: true, approvedCourses: { course: true } },
+        order: { name: 'ASC' },
+      }),
+    ]);
+    return {
+      rangos: ranks.map((r) => ({
+        nombre: r.name,
+        division: r.division,
+        orden: r.sortOrder,
+      })),
+      integrantes: users.map((u) => ({
+        clave: u.rosterKey,
+        nombre: u.name,
+        rango: u.rank?.name ?? null,
+        division: u.rank?.division ?? null,
+        cursos: (u.approvedCourses ?? [])
+          .flatMap((a) => (a.course ? [a.course.code] : []))
+          .sort(),
+      })),
+    };
+  }
 
   async sync(dto: RosterDto) {
     const keys = dto.integrantes.map((m) => plain(m.nombre));

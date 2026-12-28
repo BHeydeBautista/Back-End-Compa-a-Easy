@@ -36,6 +36,12 @@ export class ServerSessionsController {
     return this.roster.sync(dto);
   }
 
+  @UseGuards(ServerTokenGuard)
+  @Get('server/roster')
+  readRoster() {
+    return this.roster.read();
+  }
+
   @Get('public/sessions')
   list() {
     return this.sessions.listPublic();
