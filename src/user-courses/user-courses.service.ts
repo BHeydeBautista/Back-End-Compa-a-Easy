@@ -11,6 +11,7 @@ import { CourseInstructor } from '../users/entities/course-instructor.entity';
 import { CoursePrerequisite } from '../users/entities/course-prerequisite.entity';
 import { RankCourseUnlock } from '../users/entities/rank-course-unlock.entity';
 import { UserApprovedCourse } from '../users/entities/user-approved-course.entity';
+import { DiplomasService } from '../diplomas/diplomas.service';
 import { PhotosService } from '../photos/photos.service';
 import { User } from '../users/entities/user.entity';
 import { withManual } from '../users/manual';
@@ -53,6 +54,7 @@ export class UserCoursesService {
     @InjectRepository(RankCourseUnlock)
     private readonly unlockRepository: Repository<RankCourseUnlock>,
     private readonly photos: PhotosService,
+    private readonly diplomas: DiplomasService,
   ) {}
 
   private async getUserOrThrow(userId: number) {
@@ -394,11 +396,12 @@ export class UserCoursesService {
 
   async dashboard(userId: number) {
     const approvedRows = this.approvedOf(userId);
-    const [user, approved, available, photo] = await Promise.all([
+    const [user, approved, available, photo, diplomas] = await Promise.all([
       this.getUserOrThrow(userId),
       approvedRows,
       this.availableOf(userId, approvedRows),
       this.photos.statusOf(userId),
+      this.diplomas.ofUser(userId),
     ]);
 
     return {
@@ -429,6 +432,7 @@ export class UserCoursesService {
       courses: {
         approved,
         available,
+        diplomas,
         counts: {
           approved: approved.length,
           available: available.length,

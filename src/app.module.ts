@@ -8,6 +8,7 @@ import { AttendanceModule } from './attendance/attendance.module';
 import { CoursesModule } from './courses/courses.module';
 import { GalleryModule } from './gallery/gallery.module';
 import { MediaModule } from './media/media.module';
+import { DiplomasModule } from './diplomas/diplomas.module';
 import { PhotosModule } from './photos/photos.module';
 import { RanksModule } from './ranks/ranks.module';
 import { UserCoursesModule } from './user-courses/user-courses.module';
@@ -106,6 +107,7 @@ import { UsersModule } from './users/users.module';
     CampaignsModule,
     ArmaUnitModule,
     PhotosModule,
+    DiplomasModule,
     RanksModule,
     CoursesModule,
     UserCoursesModule,

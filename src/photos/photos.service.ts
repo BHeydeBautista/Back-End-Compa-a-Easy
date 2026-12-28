@@ -10,7 +10,7 @@ import { ProfilePhoto } from './profile-photo.entity';
 const MAX_BYTES = 400_000;
 
 /** El tipo se decide por el contenido, no por lo que diga quien la manda. */
-function imageType(data: Buffer): string | null {
+export function imageType(data: Buffer): string | null {
   if (data.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
     return 'image/jpeg';
   }
