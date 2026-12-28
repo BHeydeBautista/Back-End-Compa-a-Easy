@@ -167,6 +167,18 @@ export class UsersService {
         );
       }
 
+      // Se borra la cuenta propia: antes pasan al integrante sus asistencias y
+      // sus cargos de instructor, salvo los que ya tenga.
+      await tx.query(
+        `UPDATE attendance_entry a SET "userId" = $1 WHERE a."userId" = $2 AND NOT EXISTS
+          (SELECT 1 FROM attendance_entry b WHERE b."userId" = $1 AND b."sessionId" = a."sessionId")`,
+        [target.id, own.id],
+      );
+      await tx.query(
+        `UPDATE course_instructor a SET "userId" = $1 WHERE a."userId" = $2 AND NOT EXISTS
+          (SELECT 1 FROM course_instructor b WHERE b."userId" = $1 AND b."courseId" = a."courseId")`,
+        [target.id, own.id],
+      );
       await tx.delete(User, { id: own.id });
       await tx.update(
         User,
