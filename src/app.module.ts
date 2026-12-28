@@ -9,6 +9,7 @@ import { CoursesModule } from './courses/courses.module';
 import { GalleryModule } from './gallery/gallery.module';
 import { MediaModule } from './media/media.module';
 import { DiplomasModule } from './diplomas/diplomas.module';
+import { NoticesModule } from './notices/notices.module';
 import { PhotosModule } from './photos/photos.module';
 import { RanksModule } from './ranks/ranks.module';
 import { UserCoursesModule } from './user-courses/user-courses.module';
@@ -108,6 +109,7 @@ import { UsersModule } from './users/users.module';
     ArmaUnitModule,
     PhotosModule,
     DiplomasModule,
+    NoticesModule,
     RanksModule,
     CoursesModule,
     UserCoursesModule,

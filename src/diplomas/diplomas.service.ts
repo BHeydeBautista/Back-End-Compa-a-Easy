@@ -35,6 +35,15 @@ export class DiplomasService {
     }
   }
 
+  /** Además del instructor, cada uno puede cargar los suyos. */
+  private async assertCanEdit(
+    requester: Requester,
+    courseId: number,
+    userId: number,
+  ) {
+    if (requester.sub !== userId) await this.assertTeaches(requester, courseId);
+  }
+
   /** Quiénes aprobaron el curso y qué diploma tiene cada uno. */
   async listForCourse(requester: Requester, courseId: number) {
     await this.assertTeaches(requester, courseId);
@@ -62,7 +71,7 @@ export class DiplomasService {
     userId: number,
     base64: string,
   ) {
-    await this.assertTeaches(requester, courseId);
+    await this.assertCanEdit(requester, courseId, userId);
     const data = Buffer.from(base64, 'base64');
     const mime = imageType(data);
     if (!mime) throw new BadRequestException('Esa imagen no se puede usar');
@@ -85,7 +94,7 @@ export class DiplomasService {
   }
 
   async remove(requester: Requester, courseId: number, userId: number) {
-    await this.assertTeaches(requester, courseId);
+    await this.assertCanEdit(requester, courseId, userId);
     await this.dataSource.manager.delete(Diploma, { userId, courseId });
     return { diploma: null };
   }

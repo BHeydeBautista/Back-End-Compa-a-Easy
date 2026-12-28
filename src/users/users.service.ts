@@ -13,6 +13,7 @@ import { UserDivision } from './enums/user-division.enum';
 import { UserRole } from './enums/user-role.enum';
 import { User } from './entities/user.entity';
 import { UpdateProfileDto } from '../auth/dto/update-profile.dto';
+import { SaveTeamsDto } from './dto/save-teams.dto';
 import { UpdateFichaDto } from './dto/update-ficha.dto';
 import { Course } from './entities/course.entity';
 import { Rank } from './entities/rank.entity';
@@ -339,6 +340,35 @@ export class UsersService {
       await tx.update(User, { id }, patch as any);
     });
     return this.findWithCourses(id);
+  }
+
+  /** Acomoda varios equipos de una vez: o se guardan todos los cambios o ninguno. */
+  async saveTeams({ members }: SaveTeamsDto) {
+    const ids = members.map((m) => m.userId);
+    if (new Set(ids).size !== ids.length) {
+      throw new BadRequestException('Hay alguien en dos lugares a la vez');
+    }
+    await this.userRepository.manager.transaction(async (tx) => {
+      await lockRoster(tx);
+      const users = await tx.findBy(User, { id: In(ids) });
+      if (users.length !== ids.length) {
+        throw new BadRequestException('Uno de los integrantes ya no existe');
+      }
+      for (const user of users) {
+        const to = members.find((m) => m.userId === user.id)!;
+        const team = to.team?.trim() || null;
+        await tx.update(
+          User,
+          { id: user.id },
+          {
+            team,
+            teamRole: team ? to.teamRole?.trim() || 'Integrante' : null,
+            manual: withManual(user, ['team', 'teamRole']) as any,
+          },
+        );
+      }
+    });
+    return { ok: true };
   }
 
   async clearManual(id: number) {

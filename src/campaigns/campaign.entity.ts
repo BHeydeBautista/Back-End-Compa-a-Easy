@@ -93,6 +93,13 @@ export class ServerStatus {
   @Column({ type: 'int', default: 0 })
   slots: number;
 
+  /** Vacío mientras la notebook no lo informe. */
+  @Column({ type: 'boolean', nullable: true })
+  teamspeak: boolean | null;
+
+  @Column({ type: 'int', nullable: true })
+  talking: number | null;
+
   @Column({ type: 'timestamptz' })
   at: Date;
 }

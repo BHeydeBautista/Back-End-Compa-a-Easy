@@ -86,4 +86,15 @@ export class ServerStatusDto {
   @Min(0)
   @Max(500)
   slots: number;
+
+  @IsOptional()
+  @IsBoolean()
+  teamspeak?: boolean | null;
+
+  /** Cuántos hay conectados al TeamSpeak. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(500)
+  talking?: number | null;
 }

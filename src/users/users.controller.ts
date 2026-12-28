@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Request,
   UseGuards,
@@ -15,6 +16,7 @@ import { Roles } from '../auth/roles/roles.decorator';
 import { RolesGuard } from '../auth/roles/roles.guard';
 import { CreateUserDto } from './dto/create-user.dto';
 import type { AuthenticatedRequest } from '../auth/types/authenticated-request.type';
+import { SaveTeamsDto } from './dto/save-teams.dto';
 import { UpdateFichaDto } from './dto/update-ficha.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserRole } from './enums/user-role.enum';
@@ -36,6 +38,11 @@ export class UsersController {
     return this.usersService.findAllWithOptions({
       includeDeleted: includeDeleted === '1' || includeDeleted === 'true',
     });
+  }
+
+  @Put('teams')
+  saveTeams(@Body() dto: SaveTeamsDto) {
+    return this.usersService.saveTeams(dto);
   }
 
   @Get(':id')

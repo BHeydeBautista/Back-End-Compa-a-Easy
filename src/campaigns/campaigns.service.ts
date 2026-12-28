@@ -46,8 +46,11 @@ export class CampaignsService {
         map: fresh.map,
         players: fresh.players,
         slots: fresh.slots,
+        teamspeak: fresh.teamspeak,
+        talking: fresh.talking,
         at: fresh.at,
       },
+      ultimaSenal: status[0]?.at ?? null,
       campanas: campaigns
         .map((c) => {
           const played = sessions.filter(
@@ -190,6 +193,8 @@ export class CampaignsService {
       map: clean(dto.map),
       players: dto.players,
       slots: dto.slots,
+      teamspeak: dto.teamspeak ?? null,
+      talking: dto.talking ?? null,
       at: new Date(),
     });
     return { ok: true };
