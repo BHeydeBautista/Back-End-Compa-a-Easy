@@ -423,6 +423,8 @@ export class UserCoursesService {
         backgroundPublicId: user.backgroundPublicId ?? null,
         missionAttendanceCount: user.missionAttendanceCount,
         trainingAttendanceCount: user.trainingAttendanceCount,
+        progress: user.progress ?? null,
+        inRoster: Boolean(user.rosterKey),
       },
       courses: {
         approved,

@@ -14,6 +14,21 @@ import { UserRole } from '../enums/user-role.enum';
 import { Rank } from './rank.entity';
 import { UserApprovedCourse } from './user-approved-course.entity';
 
+// Lo que la planilla dice de cada integrante (ver RosterProgressDto).
+export type UserProgress = {
+  situacion?: string | null;
+  escuadra?: string | null;
+  ingreso?: string | null;
+  ultimoAscenso?: string | null;
+  ultimaAsistencia?: string | null;
+  asistenciasGrado?: number | null;
+  asistenciasNecesarias?: number | null;
+  cumpleTiempo?: string | null;
+  estadoAscenso?: string | null;
+  proximoGrado?: string | null;
+  requisito?: string | null;
+};
+
 @Entity()
 export class User {
   @PrimaryGeneratedColumn()
@@ -97,6 +112,21 @@ export class User {
 
   @Column({ type: 'int', default: 0 })
   trainingAttendanceCount: number;
+
+  // Integrante de la planilla de la Compañía al que corresponde la cuenta.
+  @Index({ unique: true })
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  rosterKey?: string | null;
+
+  // Cuándo la persona entró por primera vez con su propia cuenta.
+  @Column({ type: 'timestamptz', nullable: true })
+  linkedAt?: Date | null;
+
+  @Column({ type: 'varchar', length: 64, nullable: true, select: false })
+  claimCodeHash?: string | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  progress?: UserProgress | null;
 
   @OneToMany(() => UserApprovedCourse, (approved) => approved.user)
   approvedCourses: UserApprovedCourse[];

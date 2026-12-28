@@ -8,6 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { ClaimAccountDto } from './dto/claim-account.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { MicrosoftLoginDto } from './dto/microsoft-login.dto';
 import { LoginDto } from './dto/login.dto';
@@ -16,12 +17,16 @@ import { VerifyEmailDto } from './dto/verify-email.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
 import { SetProfileImageDto } from './dto/set-profile-image.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UsersService } from '../users/users.service';
 import { AuthGuard } from './guard/auth.guard';
 import type { AuthenticatedRequest } from './types/authenticated-request.type';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly usersService: UsersService,
+  ) {}
 
   @Get('warmup')
   warmup() {
@@ -71,6 +76,12 @@ export class AuthController {
     @Request() req: AuthenticatedRequest,
   ) {
     return this.authService.updateProfile(req.user.sub, dto);
+  }
+
+  @Post('claim')
+  @UseGuards(AuthGuard)
+  claim(@Body() dto: ClaimAccountDto, @Request() req: AuthenticatedRequest) {
+    return this.usersService.claimRosterAccount(req.user.sub, dto.codigo);
   }
 
   @Post('profile/avatar')

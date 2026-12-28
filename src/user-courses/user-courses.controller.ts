@@ -20,6 +20,14 @@ import { UserCoursesService } from './user-courses.service';
 export class UserCoursesController {
   constructor(private readonly userCoursesService: UserCoursesService) {}
 
+  // Aprobar cursos es de Formación (instructor/courses) o del administrador:
+  // nadie se aprueba los propios.
+  private assertSuperAdmin(requestUser: JwtPayload | undefined) {
+    if (requestUser?.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException('Forbidden');
+    }
+  }
+
   private assertSelfOrSuperAdmin(
     requestUser: JwtPayload | undefined,
     targetUserId: number,
@@ -53,10 +61,7 @@ export class UserCoursesController {
     @Request() req: any,
   ) {
     const targetUserId = Number(userId);
-    this.assertSelfOrSuperAdmin(
-      req.user as JwtPayload | undefined,
-      targetUserId,
-    );
+    this.assertSuperAdmin(req.user as JwtPayload | undefined);
     return this.userCoursesService.approve(targetUserId, dto.courseId);
   }
 
@@ -67,10 +72,7 @@ export class UserCoursesController {
     @Request() req: any,
   ) {
     const targetUserId = Number(userId);
-    this.assertSelfOrSuperAdmin(
-      req.user as JwtPayload | undefined,
-      targetUserId,
-    );
+    this.assertSuperAdmin(req.user as JwtPayload | undefined);
     return this.userCoursesService.unapprove(targetUserId, Number(courseId));
   }
 

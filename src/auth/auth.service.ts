@@ -470,6 +470,7 @@ export class AuthService {
       throw new BadRequestException('User not available');
     }
 
+    await this.usersService.markLinked(user.id);
     return this.signUser(user);
   }
 
@@ -502,6 +503,14 @@ export class AuthService {
       (email.split('@')[0] ?? 'Usuario');
 
     let user = await this.usersService.findOneByEmail(email);
+    // Una organización de Microsoft puede poner cualquier correo en el token:
+    // solo se acepta entrar a una cuenta existente si Microsoft lo verificó.
+    const verifiedEmail =
+      payload?.tid === '9188040d-6c67-4c5b-b112-36a304b66dad' ||
+      [true, 1, '1', 'true'].includes(payload?.xms_edov);
+    if (user && !verifiedEmail) {
+      throw new BadRequestException('Microsoft email not verified');
+    }
     if (!user) {
       const randomPassword = crypto.randomBytes(48).toString('base64url');
       const passwordHash = await bcryptjs.hash(randomPassword, 10);
@@ -526,6 +535,7 @@ export class AuthService {
       throw new BadRequestException('User not found');
     }
 
+    await this.usersService.markLinked(user.id);
     return this.signUser(user);
   }
 

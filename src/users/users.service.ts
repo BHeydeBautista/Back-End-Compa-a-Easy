@@ -14,6 +14,7 @@ import { UserRole } from './enums/user-role.enum';
 import { User } from './entities/user.entity';
 import { UpdateProfileDto } from '../auth/dto/update-profile.dto';
 import { CloudinaryService } from '../media/cloudinary.service';
+import { hashClaimCode } from './claim-code';
 
 type InternalCreateUserPatch = {
   isEmailVerified?: boolean;
@@ -127,6 +128,68 @@ export class UsersService {
         emailVerificationTokenExpiresAt: null,
       },
     );
+  }
+
+  // Primer ingreso de un integrante con el correo de la planilla: el código
+  // que tenía deja de servir.
+  async markLinked(userId: number) {
+    await this.userRepository
+      .createQueryBuilder()
+      .update(User)
+      .set({ linkedAt: new Date(), claimCodeHash: null })
+      .where('id = :userId AND "rosterKey" IS NOT NULL', { userId })
+      .andWhere('"linkedAt" IS NULL')
+      .execute();
+  }
+
+  // Une la cuenta con la que alguien entró (Google) a la que la planilla ya le
+  // había creado. Queda la de la planilla, con el correo y el rol de la otra.
+  async claimRosterAccount(userId: number, code: string) {
+    return this.userRepository.manager.transaction(async (tx) => {
+      const own = await tx
+        .createQueryBuilder(User, 'user')
+        .addSelect('user.password')
+        .where('user.id = :userId', { userId })
+        .setLock('pessimistic_write')
+        .getOne();
+      const target = await tx
+        .createQueryBuilder(User, 'user')
+        .where('user.claimCodeHash = :hash', { hash: hashClaimCode(code) })
+        .andWhere('user.linkedAt IS NULL')
+        .setLock('pessimistic_write')
+        .getOne();
+      if (!own || !target) {
+        throw new BadRequestException('El código no es válido o ya se usó');
+      }
+      if (own.rosterKey) {
+        throw new BadRequestException(
+          'Tu cuenta ya está vinculada a un integrante',
+        );
+      }
+
+      await tx.delete(User, { id: own.id });
+      await tx.update(
+        User,
+        { id: target.id },
+        {
+          email: own.email,
+          password: own.password,
+          isEmailVerified: own.isEmailVerified,
+          emailVerifiedAt: own.emailVerifiedAt,
+          role: own.role,
+          publicName: own.publicName,
+          steamName: own.steamName,
+          whatsappName: own.whatsappName,
+          phoneNumber: own.phoneNumber,
+          discord: own.discord,
+          avatarPublicId: own.avatarPublicId,
+          backgroundPublicId: own.backgroundPublicId,
+          linkedAt: new Date(),
+          claimCodeHash: null,
+        },
+      );
+      return { ok: true };
+    });
   }
 
   async hardDeleteById(userId: number) {
@@ -301,6 +364,7 @@ export class UsersService {
         'user.category',
         'user.division',
         'user.avatarPublicId',
+        'user.progress',
         'rank.id',
         'rank.name',
       ])
@@ -312,10 +376,8 @@ export class UsersService {
       .map((u) => ({
         id: u.id,
         name: u.publicName ?? u.name,
-        category: (() => {
-          const inferred = inferCategoryFromRankName(u.rank?.name);
-          return u.category && u.category === inferred ? u.category : inferred;
-        })(),
+        category: u.category ?? inferCategoryFromRankName(u.rank?.name),
+        reserve: /reserva/i.test(u.progress?.situacion ?? ''),
         division: u.division ?? UserDivision.FENIX,
         rank: u.rank ? { id: u.rank.id, name: u.rank.name } : null,
         avatarPublicId: u.avatarPublicId ?? null,

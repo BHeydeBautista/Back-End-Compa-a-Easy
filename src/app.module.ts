@@ -10,6 +10,7 @@ import { GalleryModule } from './gallery/gallery.module';
 import { MediaModule } from './media/media.module';
 import { RanksModule } from './ranks/ranks.module';
 import { UserCoursesModule } from './user-courses/user-courses.module';
+import { ServerSessionsModule } from './server-sessions/server-sessions.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -87,6 +88,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     AuthModule,
     AttendanceModule,
+    ServerSessionsModule,
     RanksModule,
     CoursesModule,
     UserCoursesModule,
