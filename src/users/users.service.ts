@@ -413,15 +413,13 @@ export class UsersService {
   }
 
   async getPublicProfile(id: number) {
-    const user = await this.userRepository.findOne({
-      where: { id },
-      relations: {
-        rank: true,
-        approvedCourses: {
-          course: true,
-        },
-      },
-    });
+    const [[user], photos] = await Promise.all([
+      this.userRepository.find({
+        where: { id },
+        relations: { rank: true, approvedCourses: { course: true } },
+      }),
+      this.approvedPhotos([id]),
+    ]);
 
     if (!user) {
       throw new NotFoundException('User not found');
@@ -442,7 +440,7 @@ export class UsersService {
       backgroundPublicId: user.backgroundPublicId ?? null,
       team: user.team ?? null,
       teamRole: user.teamRole ?? null,
-      photoId: (await this.approvedPhotos([user.id])).get(user.id) ?? null,
+      photoId: photos.get(user.id) ?? null,
       courses: {
         approved: approvedCourses,
       },
@@ -488,16 +486,15 @@ export class UsersService {
       .getMany();
 
     const photos = await this.approvedPhotos(users.map((u) => u.id));
-    return (users ?? [])
-      .map((u) => ({
-        id: u.id,
-        name: u.publicName ?? u.name,
-        category: u.category ?? inferCategoryFromRankName(u.rank?.name),
-        reserve: /reserva/i.test(u.progress?.situacion ?? ''),
-        division: u.division ?? UserDivision.FENIX,
-        rank: u.rank ? { id: u.rank.id, name: u.rank.name } : null,
-        avatarPublicId: u.avatarPublicId ?? null,
-        photoId: photos.get(u.id) ?? null,
-      }));
+    return (users ?? []).map((u) => ({
+      id: u.id,
+      name: u.publicName ?? u.name,
+      category: u.category ?? inferCategoryFromRankName(u.rank?.name),
+      reserve: /reserva/i.test(u.progress?.situacion ?? ''),
+      division: u.division ?? UserDivision.FENIX,
+      rank: u.rank ? { id: u.rank.id, name: u.rank.name } : null,
+      avatarPublicId: u.avatarPublicId ?? null,
+      photoId: photos.get(u.id) ?? null,
+    }));
   }
 }

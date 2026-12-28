@@ -39,6 +39,9 @@ import { UsersModule } from './users/users.module';
         const common = {
           autoLoadEntities: true,
           synchronize: forceSync || !isProd,
+          // Abrir una conexión cuesta varios viajes a la base: se dejan abiertas.
+          // Son pocas porque al publicar conviven dos servidores.
+          extra: { max: 5, idleTimeoutMillis: 600_000, keepAlive: true },
         } as const;
 
         try {

@@ -56,11 +56,10 @@ export class UserCoursesService {
   ) {}
 
   private async getUserOrThrow(userId: number) {
-    const user = await this.userRepository.findOne({
+    // find y no findOne: con relaciones, findOne hace dos consultas.
+    const [user] = await this.userRepository.find({
       where: { id: userId },
-      relations: {
-        rank: true,
-      },
+      relations: { rank: true },
     });
     if (!user) {
       throw new NotFoundException('User not found');
@@ -70,19 +69,7 @@ export class UserCoursesService {
 
   async listApproved(userId: number) {
     await this.getUserOrThrow(userId);
-
-    return this.approvedRepository.find({
-      where: {
-        user: { id: userId },
-      },
-      relations: {
-        course: true,
-      },
-      order: {
-        approvedAt: 'DESC',
-        id: 'DESC',
-      },
-    });
+    return this.approvedOf(userId);
   }
 
   async approve(userId: number, courseId: number) {
@@ -137,50 +124,47 @@ export class UserCoursesService {
   }
 
   async listAvailable(userId: number) {
-    const user = await this.getUserOrThrow(userId);
+    await this.getUserOrThrow(userId);
+    return this.availableOf(userId, await this.approvedOf(userId));
+  }
 
-    if (!user.rankId) {
-      return [];
-    }
+  private approvedOf(userId: number) {
+    return this.approvedRepository.find({
+      where: { user: { id: userId } },
+      relations: { course: true },
+      order: { approvedAt: 'DESC', id: 'DESC' },
+    });
+  }
 
-    const [unlocks, approved] = await Promise.all([
+  /**
+   * Cursos que su rango habilita, que no aprobó y de los que ya tiene los
+   * previos. Mismas reglas que getEligibility, pero en una sola tanda: la base
+   * está lejos y una consulta por curso tardaba más de 20 segundos.
+   */
+  private async availableOf(
+    userId: number,
+    approved: UserApprovedCourse[] | Promise<UserApprovedCourse[]>,
+  ): Promise<Course[]> {
+    const [unlocks, prerequisites, done] = await Promise.all([
       this.unlockRepository.find({
-        where: {
-          rank: { id: user.rankId },
-        },
-        relations: {
-          course: true,
-        },
+        where: { rank: { users: { id: userId } } },
+        relations: { course: true },
       }),
-      this.approvedRepository.find({
-        where: {
-          user: { id: userId },
-        },
-        relations: {
-          course: true,
-        },
+      this.prerequisiteRepository.find({
+        select: { id: true, courseId: true, prerequisiteId: true },
       }),
+      approved,
     ]);
-
-    const approvedCourseIds = new Set(
-      approved
-        .map((a) => a.course?.id)
-        .filter((id): id is number => typeof id === 'number'),
+    const doneIds = new Set(done.map((a) => a.course?.id));
+    const blocked = new Set(
+      prerequisites
+        .filter((p) => !doneIds.has(p.prerequisiteId))
+        .map((p) => p.courseId),
     );
-    const unlockedCourses = unlocks
+    return unlocks
       .map((u) => u.course)
       .filter((c): c is Course => Boolean(c))
-      .filter((c) => !approvedCourseIds.has(c.id));
-
-    const eligible: Course[] = [];
-    for (const c of unlockedCourses) {
-      const eligibility = await this.getEligibility(userId, c.id);
-      if (eligibility.eligible) {
-        eligible.push(c);
-      }
-    }
-
-    return eligible;
+      .filter((c) => !doneIds.has(c.id) && !blocked.has(c.id));
   }
 
   private async assertInstructorOrSuperAdmin(
@@ -409,10 +393,11 @@ export class UserCoursesService {
   }
 
   async dashboard(userId: number) {
-    const user = await this.getUserOrThrow(userId);
-    const [approved, available, photo] = await Promise.all([
-      this.listApproved(userId),
-      this.listAvailable(userId),
+    const approvedRows = this.approvedOf(userId);
+    const [user, approved, available, photo] = await Promise.all([
+      this.getUserOrThrow(userId),
+      approvedRows,
+      this.availableOf(userId, approvedRows),
       this.photos.statusOf(userId),
     ]);
 
