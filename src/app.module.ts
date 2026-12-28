@@ -11,6 +11,7 @@ import { MediaModule } from './media/media.module';
 import { PhotosModule } from './photos/photos.module';
 import { RanksModule } from './ranks/ranks.module';
 import { UserCoursesModule } from './user-courses/user-courses.module';
+import { CampaignsModule } from './campaigns/campaigns.module';
 import { ServerSessionsModule } from './server-sessions/server-sessions.module';
 import { UsersModule } from './users/users.module';
 
@@ -101,6 +102,7 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     AttendanceModule,
     ServerSessionsModule,
+    CampaignsModule,
     PhotosModule,
     RanksModule,
     CoursesModule,

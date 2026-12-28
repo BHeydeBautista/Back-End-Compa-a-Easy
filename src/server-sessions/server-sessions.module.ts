@@ -5,12 +5,11 @@ import {
   HttpCode,
   Module,
   Post,
-  Req,
   UseGuards,
 } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthGuard } from '../auth/guard/auth.guard';
-import type { AuthenticatedRequest } from '../auth/types/authenticated-request.type';
+import { MemberGuard } from '../auth/guard/member.guard';
 import { UsersModule } from '../users/users.module';
 import { CompanyInfo } from './company-info.entity';
 import { RosterDto } from './roster.dto';
@@ -53,10 +52,10 @@ export class ServerSessionsController {
   }
 
   // Solo integrantes: dice qué días se juega y quiénes estuvieron.
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, MemberGuard)
   @Get('sessions')
-  list(@Req() req: AuthenticatedRequest) {
-    return this.sessions.listForMember(req.user);
+  list() {
+    return this.sessions.list();
   }
 }
 
