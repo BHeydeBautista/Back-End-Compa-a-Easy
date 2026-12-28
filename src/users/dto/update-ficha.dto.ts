@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -15,6 +16,7 @@ import {
 import { UserCategory } from '../enums/user-category.enum';
 import { UserDivision } from '../enums/user-division.enum';
 import { UserRole } from '../enums/user-role.enum';
+import { SITUATIONS } from '../manual';
 
 const trimOrNull = (value: unknown) =>
   typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') || null : value;
@@ -43,6 +45,10 @@ export class UpdateFichaDto {
   @IsOptional()
   @IsEnum(UserCategory)
   category?: UserCategory | null;
+
+  @ValidateIf((o: UpdateFichaDto) => o.situacion !== undefined)
+  @IsIn(SITUATIONS)
+  situacion?: string;
 
   // Vacío = sin equipo.
   @Transform(({ value }) => trimOrNull(value))

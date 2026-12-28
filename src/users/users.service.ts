@@ -296,6 +296,9 @@ export class UsersService {
       );
       for (const f of fixed) (patch as any)[f] = dto[f];
       if (dto.role) patch.role = dto.role;
+      if (dto.situacion) {
+        patch.progress = { ...user.progress, situacion: dto.situacion };
+      }
 
       const approve = [...new Set(dto.approve ?? [])];
       const unapprove = [...new Set(dto.unapprove ?? [])];
@@ -324,10 +327,15 @@ export class UsersService {
         });
       }
 
-      patch.manual = withManual(user, fixed, {
-        ...Object.fromEntries(approve.map((c) => [c, true])),
-        ...Object.fromEntries(unapprove.map((c) => [c, false])),
-      });
+      patch.manual = withManual(
+        user,
+        fixed,
+        {
+          ...Object.fromEntries(approve.map((c) => [c, true])),
+          ...Object.fromEntries(unapprove.map((c) => [c, false])),
+        },
+        dto.situacion,
+      );
       await tx.update(User, { id }, patch as any);
     });
     return this.findWithCourses(id);

@@ -218,6 +218,11 @@ export class RosterService {
           Object.assign(user, { [f]: fromSheet[f] });
         }
         user.progress = { ...m.progreso };
+        const situacion =
+          user.manual?.situacion === (m.progreso?.situacion ?? null)
+            ? undefined
+            : user.manual?.situacion;
+        if (situacion) user.progress.situacion = situacion;
         if (fixed.includes('rankId')) {
           // El avance de la planilla es el del rango anterior.
           Object.assign(user.progress, {
@@ -246,7 +251,11 @@ export class RosterService {
           if (approved) wanted.set(Number(id), null);
           else wanted.delete(Number(id));
         }
-        user.manual = compactManual({ fields: fixed, courses: fixedCourses });
+        user.manual = compactManual({
+          fields: fixed,
+          courses: fixedCourses,
+          situacion,
+        });
         await tx.save(User, user);
 
         const current = await tx.find(UserApprovedCourse, {
