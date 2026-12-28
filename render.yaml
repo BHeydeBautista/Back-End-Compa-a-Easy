@@ -1,0 +1,30 @@
+# Render: New > Blueprint > este repo, rama servidor-arma.
+# Lo marcado "sync: false" se pega en Render al crearlo; nunca va en el repo.
+services:
+  - type: web
+    name: compania-easy-api
+    runtime: node
+    plan: free
+    branch: servidor-arma
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /public/sessions
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DB_SYNC # crea las tablas en el primer arranque; despues, "false"
+        value: "true"
+      - key: CORS_ORIGIN
+        value: https://compania-easy.vercel.app
+      - key: FRONTEND_URL
+        value: https://compania-easy.vercel.app
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: SERVER_TOKEN
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
