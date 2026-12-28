@@ -5,9 +5,13 @@ import {
   HttpCode,
   Module,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthGuard } from '../auth/guard/auth.guard';
+import type { AuthenticatedRequest } from '../auth/types/authenticated-request.type';
+import { UsersModule } from '../users/users.module';
 import { CompanyInfo } from './company-info.entity';
 import { RosterDto } from './roster.dto';
 import { RosterService } from './roster.service';
@@ -48,14 +52,19 @@ export class ServerSessionsController {
     return this.roster.company();
   }
 
-  @Get('public/sessions')
-  list() {
-    return this.sessions.listPublic();
+  // Solo integrantes: dice qué días se juega y quiénes estuvieron.
+  @UseGuards(AuthGuard)
+  @Get('sessions')
+  list(@Req() req: AuthenticatedRequest) {
+    return this.sessions.listForMember(req.user);
   }
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ServerSession, CompanyInfo])],
+  imports: [
+    TypeOrmModule.forFeature([ServerSession, CompanyInfo]),
+    UsersModule,
+  ],
   controllers: [ServerSessionsController],
   providers: [ServerSessionsService, RosterService, ServerTokenGuard],
 })

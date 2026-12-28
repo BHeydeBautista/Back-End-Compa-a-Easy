@@ -41,7 +41,15 @@ import { UsersModule } from './users/users.module';
           synchronize: forceSync || !isProd,
           // Abrir una conexión cuesta varios viajes a la base: se dejan abiertas.
           // Son pocas porque al publicar conviven dos servidores.
-          extra: { max: 5, idleTimeoutMillis: 600_000, keepAlive: true },
+          // Con límites: una conexión que se cortó en silencio no deja a nadie esperando.
+          extra: {
+            max: 5,
+            idleTimeoutMillis: 600_000,
+            keepAlive: true,
+            keepAliveInitialDelayMillis: 10_000,
+            connectionTimeoutMillis: 15_000,
+            query_timeout: 30_000,
+          },
         } as const;
 
         try {

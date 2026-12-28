@@ -25,26 +25,26 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
 
+    let payload: JwtPayload;
     try {
-      const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
-      const user = await this.usersService.findAuthUserById(payload.sub);
-      if (!user || user.deletedAt) {
-        throw new UnauthorizedException();
-      }
-
-      if (!user.isEmailVerified) {
-        throw new UnauthorizedException('Email not verified');
-      }
-
-      request.user = {
-        ...payload,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      };
+      payload = await this.jwtService.verifyAsync<JwtPayload>(token);
     } catch {
       throw new UnauthorizedException();
     }
+
+    // Fuera del try: si falla la base es un error del servidor, no una sesión
+    // inválida, y a la persona no hay que cerrarle la sesión.
+    const user = await this.usersService.findAuthUserById(payload.sub);
+    if (!user || user.deletedAt || !user.isEmailVerified) {
+      throw new UnauthorizedException();
+    }
+
+    request.user = {
+      ...payload,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    };
 
     return true;
   }

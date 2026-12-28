@@ -17,6 +17,24 @@ function parseOrigins(value?: string): string[] {
     .map(normalizeOrigin);
 }
 
+/**
+ * Render duerme el servicio gratuito a los 15 minutos sin visitas y despertarlo
+ * tarda cerca de un minuto. Mientras está despierto se visita a sí mismo cada 10
+ * minutos, menos de 4 a 8 de la mañana (hora argentina), para no pasar las 750
+ * horas gratis del mes. A las 8 lo despierta el cron de Vercel (vercel.json).
+ */
+function keepAwake() {
+  const url = process.env.RENDER_EXTERNAL_URL;
+  if (!url) return;
+  setInterval(() => {
+    const hour = (new Date().getUTCHours() + 21) % 24;
+    if (hour >= 4 && hour < 8) return;
+    fetch(`${url}/auth/warmup`, { signal: AbortSignal.timeout(30_000) }).catch(
+      () => undefined,
+    );
+  }, 10 * 60_000);
+}
+
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   // La planilla completa pasa los 100 kB que se aceptan por defecto.
@@ -32,15 +50,17 @@ async function bootstrap() {
     }),
   );
 
-  const allowedOrigins = new Set<string>([
-    ...parseOrigins(process.env.CORS_ORIGIN),
-    ...parseOrigins(process.env.FRONTEND_URL),
-    ...parseOrigins(process.env.NEXT_PUBLIC_FRONTEND_URL),
-    // Production frontend (Vercel)
-    'https://compania-easy.vercel.app',
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-  ].map(normalizeOrigin));
+  const allowedOrigins = new Set<string>(
+    [
+      ...parseOrigins(process.env.CORS_ORIGIN),
+      ...parseOrigins(process.env.FRONTEND_URL),
+      ...parseOrigins(process.env.NEXT_PUBLIC_FRONTEND_URL),
+      // Production frontend (Vercel)
+      'https://compania-easy.vercel.app',
+      'http://localhost:3000',
+      'http://127.0.0.1:3000',
+    ].map(normalizeOrigin),
+  );
 
   app.enableCors({
     credentials: true,
@@ -63,5 +83,6 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT ?? 3001);
   await app.listen(port, '0.0.0.0');
+  keepAwake();
 }
 bootstrap();

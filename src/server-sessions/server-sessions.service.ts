@@ -1,11 +1,13 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { DataSource, IsNull, Not } from 'typeorm';
 import { AttendanceEntry } from '../attendance/entities/attendance-entry.entity';
 import {
   AttendanceSession,
   AttendanceType,
 } from '../attendance/entities/attendance-session.entity';
+import type { JwtPayload } from '../auth/types/jwt-payload.type';
 import { User } from '../users/entities/user.entity';
+import { UserRole } from '../users/enums/user-role.enum';
 import { ServerSessionDto } from './server-session.dto';
 import { ServerSession } from './server-session.entity';
 
@@ -109,7 +111,14 @@ export class ServerSessionsService {
     });
   }
 
-  listPublic() {
+  /** Integrante es quien tiene rango; el administrador entra siempre. */
+  async listForMember(viewer: JwtPayload) {
+    if (viewer.role !== UserRole.SUPER_ADMIN) {
+      const member = await this.dataSource
+        .getRepository(User)
+        .existsBy({ id: viewer.sub, rankId: Not(IsNull()) });
+      if (!member) throw new ForbiddenException('Solo para integrantes');
+    }
     return this.dataSource.getRepository(ServerSession).find({
       select: {
         id: true,
